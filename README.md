@@ -135,7 +135,7 @@ needed, HA picks whichever Bluetooth source currently reaches the device.
    ```yaml
    switch:
      - platform: anna_lights
-       name: Kerstboom
+       name: Kerstboom # use your own name here and match in your automation (kerstboom = Christmas tree)
        mode: 7        # 0-7, see effect table above; default 7 (Steady On)
        brightness: 50 # optional, 0-100, applied every time it's turned on
    ```
