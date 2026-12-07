@@ -1,0 +1,38 @@
+alias: Christmass tree lights
+description: On at 6:00, off at 0:00
+triggers:
+  - trigger: time
+    at: '6:15:00'
+    id: aan
+  - trigger: time
+    at: '0:00:00'
+    id: uit
+actions:
+  - choose:
+      - conditions:
+          - condition: trigger
+            id: aan
+        sequence:
+          - action: switch.turn_on
+            target:
+              entity_id: switch.kerstboom
+            continue_on_error: true
+          - delay: '00:02:00'
+          - action: switch.turn_on
+            target:
+              entity_id: switch.kerstboom
+            continue_on_error: true
+      - conditions:
+          - condition: trigger
+            id: uit
+        sequence:
+          - action: switch.turn_off
+            target:
+              entity_id: switch.kerstboom
+            continue_on_error: true
+          - delay: '00:02:00'
+          - action: switch.turn_off
+            target:
+              entity_id: switch.kerstboom
+            continue_on_error: true
+mode: single
