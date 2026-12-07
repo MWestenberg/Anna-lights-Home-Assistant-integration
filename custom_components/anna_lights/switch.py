@@ -1,4 +1,4 @@
-"""Schakelaar voor Anna Lights: aan = aan + vaste stand, uit = uit."""
+"""Switch for Anna Lights: on = on + fixed nide, off = off."""
 from __future__ import annotations
 
 import asyncio
@@ -57,7 +57,7 @@ class AnnaLightsSwitch(SwitchEntity):
         self._lock = asyncio.Lock()
 
     def _find_ble(self):
-        """Zoek de lamp: eerst op het opgegeven adres, anders op naam/Telink-fabrikantdata."""
+        """Search for light first on given address, else on name Telink-data."""
         if self._mac:
             ble = bluetooth.async_ble_device_from_address(self.hass, self._mac, connectable=True)
             if ble is not None:
@@ -66,7 +66,7 @@ class AnnaLightsSwitch(SwitchEntity):
             if ((info.name or "").startswith("JYmesh")
                     or TELINK_COMPANY_ID in info.manufacturer_data
                     or SVC in [u.lower() for u in info.service_uuids]):
-                _LOGGER.info("Anna Lights gevonden op adres %s", info.address)
+                _LOGGER.info("Anna Lights found on address %s", info.address)
                 return info.device
         self._log_candidates()
         return None
@@ -79,7 +79,7 @@ class AnnaLightsSwitch(SwitchEntity):
             f"uuids={len(i.service_uuids)}  bron={i.source}"
             for i in infos[:30]
         ]
-        _LOGGER.warning("Anna Lights niet gevonden. Alle %d gezien apparaten (sterkste eerst):\n%s",
+        _LOGGER.warning("Anna Lights not found. All %d seen devices (strongest signal first):\n%s",
                         len(infos), "\n".join(lines))
 
     async def _send(self, commands: list[tuple[int, bytes]]) -> None:
@@ -88,8 +88,8 @@ class AnnaLightsSwitch(SwitchEntity):
             if ble is None:
                 seen = len(list(bluetooth.async_discovered_service_info(self.hass, connectable=True)))
                 raise HomeAssistantError(
-                    f"Lamp niet gevonden. Home Assistant ziet nu {seen} verbindbare Bluetooth-apparaten. "
-                    "Bij 0: Bluetooth-adapter niet actief. Anders: lamp te ver weg of nog verbonden met een andere app."
+                    f"Light not found. Home Assistant sees now {seen} connectable Bluetooth-devices. "
+                    "If 0: Bluetooth-adapter not active. Else: light might be to far or is still conected to another app."
                 )
             last_err: Exception | None = None
             for attempt in range(1, 3):
@@ -98,16 +98,16 @@ class AnnaLightsSwitch(SwitchEntity):
                     return
                 except Exception as err:  # noqa: BLE001
                     last_err = err
-                    _LOGGER.warning("Poging %d/2 mislukt: %s: %s", attempt, type(err).__name__, err)
+                    _LOGGER.warning("Try %d/2 failed: %s: %s", attempt, type(err).__name__, err)
                     await asyncio.sleep(5)  # proxy en lamp rustig laten herstellen
-            raise HomeAssistantError(f"Lamp aansturen mislukt na 2 pogingen: {last_err}")
+            raise HomeAssistantError(f"Writing to lamp failed, 2 tries: {last_err}")
 
     async def _send_once(self, ble, commands: list[tuple[int, bytes]]) -> None:
         # bleak.BleakClient pas nu opvragen: Home Assistant vervangt die door zijn eigen
         # proxy-bewuste klasse. Een klasse die bij het importeren is vastgelegd
         # praat altijd met de lokale BlueZ-adapter en breekt met een proxy.
         client_cls = bleak.BleakClient
-        _LOGGER.debug("Verbinden met %s via %s, details=%s", ble.address, client_cls, ble.details)
+        _LOGGER.debug("Connecting with %s via %s, details=%s", ble.address, client_cls, ble.details)
         client = await establish_connection(client_cls, ble, ble.address, max_attempts=1)
         step = "start"
         try:
@@ -116,15 +116,15 @@ class AnnaLightsSwitch(SwitchEntity):
                 try:
                     for svc in client.services:
                         for ch in svc.characteristics:
-                            _LOGGER.debug("kenmerk %s handle=%s eigenschappen=%s", ch.uuid, ch.handle, ch.properties)
+                            _LOGGER.debug("property %s handle=%s properties=%s", ch.uuid, ch.handle, ch.properties)
                 except Exception as err:  # noqa: BLE001
-                    _LOGGER.debug("Kenmerken niet te lezen: %s", err)
+                    _LOGGER.debug("Unable to read properties: %s", err)
 
-            step = "login schrijven (1914)"
+            step = "writing login (1914)"
             rnd = os.urandom(8)
             await client.write_gatt_char(CH_PAIR, make_pair_packet(rnd), response=True)
 
-            step = "login antwoord lezen (1914)"
+            step = "reading login answer (1914)"
             reply = b""
             for _ in range(3):
                 reply = bytes(await client.read_gatt_char(CH_PAIR))
@@ -132,17 +132,17 @@ class AnnaLightsSwitch(SwitchEntity):
                     break
                 await asyncio.sleep(0.3)
             if not reply or reply[0] != 0x0D:
-                raise HomeAssistantError(f"Inloggen geweigerd (antwoord {reply.hex()})")
+                raise HomeAssistantError(f"Login refused (answer {reply.hex()})")
             key = make_session_key(rnd, reply[1:9])
-            _LOGGER.debug("Ingelogd op %s", ble.address)
+            _LOGGER.debug("Logged in on %s", ble.address)
 
-            step = "notificaties aanzetten (1911)"
+            step = "turn on notifications (1911)"
             try:
                 await client.write_gatt_char(CH_NOTIFY, b"\x01", response=True)
             except Exception as err:  # noqa: BLE001 - niet nodig om te kunnen sturen
-                _LOGGER.debug("Stap %s overgeslagen: %s", step, err)
+                _LOGGER.debug("Step %s skipped: %s", step, err)
 
-            step = "commando sturen (1912)"
+            step = "send command (1912)"
             mac4 = mac_nonce_bytes(ble.address.upper())
             seq = int.from_bytes(os.urandom(3), "little")
             for i, (opcode, params) in enumerate(commands):
@@ -150,14 +150,14 @@ class AnnaLightsSwitch(SwitchEntity):
                 try:
                     await client.write_gatt_char(CH_COMMAND, pkt, response=False)
                 except Exception as err:  # noqa: BLE001
-                    _LOGGER.debug("Schrijven zonder antwoord mislukt (%s), nu met antwoord", err)
+                    _LOGGER.debug("Writing without answer failed (%s), now with answer", err)
                     await client.write_gatt_char(CH_COMMAND, pkt, response=True)
                 await asyncio.sleep(0.3)
             await asyncio.sleep(0.7)
         except HomeAssistantError:
             raise
         except Exception as err:  # noqa: BLE001
-            raise HomeAssistantError(f"Stap '{step}' mislukt: {err}") from err
+            raise HomeAssistantError(f"Step '{step}' failed: {err}") from err
         finally:
             try:
                 await client.disconnect()
