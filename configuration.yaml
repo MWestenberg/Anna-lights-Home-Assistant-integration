@@ -1,0 +1,8 @@
+# yout own configuratio.yaml goes here
+
+# Switch to be added to configuration.yaml
+switch:
+  - platform: anna_lights
+    name: Kerstboom
+    mode: 7
+    brightness: 50
