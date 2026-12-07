@@ -1,5 +1,5 @@
 alias: Christmass tree lights
-description: On at 6:00, off at 0:00
+description: On at 6:15, off at 0:00
 triggers:
   - trigger: time
     at: '6:15:00'
