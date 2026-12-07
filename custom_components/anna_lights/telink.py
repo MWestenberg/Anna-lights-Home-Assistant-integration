@@ -1,4 +1,4 @@
-"""Telink BLE-mesh login en pakketversleuteling (zelfde logica als annas_lights.py)."""
+"""Telink BLE-mesh login and package encryption (same logic as annas_lights.py)."""
 NAME = b"JYmeshGP"
 PASSWORD = b"123"
 VENDOR_ID = 0x1102
